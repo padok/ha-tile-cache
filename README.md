@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/padok/ha-tile-cache/main/custom_components/tile_cache/brand/icon@2x.png" alt="Tile cache icon" width="128" align="right">
+
 # Tile cache for Home Assistant
 
 A relay and disk cache for the map images on your dashboards: WMS layers (weather radar, satellite) and
