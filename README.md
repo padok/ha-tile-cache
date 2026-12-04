@@ -152,6 +152,10 @@ pytest
 The tests use [pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component)
 and need Linux or WSL. `python tools/make_icon.py custom_components/tile_cache/brand` redraws the icon.
 
+Releases use semantic versions: set `version` in `manifest.json`, then publish a GitHub release tagged `vX.Y.Z`
+(pre-release for betas). The release workflow checks that tag and manifest agree and attaches `tile_cache.zip`,
+which the Marketplace and HACS install.
+
 ## License
 
 MIT
