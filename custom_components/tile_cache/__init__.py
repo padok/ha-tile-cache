@@ -13,12 +13,10 @@ from __future__ import annotations
 import logging
 import os
 from datetime import timedelta
-from urllib.parse import urlsplit
 
-import voluptuous as vol
-from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
@@ -37,7 +35,6 @@ from .const import (
     CONF_FRESH_MIN,
     CONF_KEEP_DAYS,
     CONF_KEY_PARAM,
-    CONF_LEGACY,
     CONF_MIN_FREE_PCT,
     CONF_PARALLEL,
     CONF_PATH_PREFIX,
@@ -60,14 +57,13 @@ from .const import (
     DEFAULT_SHORT_S,
     DEFAULT_TOTAL_PER_MIN,
     DOMAIN,
-    LEGACY_PAGE_HOSTS,
     REQUEST_TYPES,
     SUBENTRY_PROVIDER,
 )
 from .relay import Provider, Relay, Settings, TileCacheView
 
 _LOGGER = logging.getLogger(__name__)
-CONFIG_SCHEMA = vol.Schema({vol.Optional(DOMAIN): vol.Any(None, dict)}, extra=vol.ALLOW_EXTRA)
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 VIEW_KEY = f"{DOMAIN}_view"
 PRUNE_EVERY = timedelta(hours=1)
 PLATFORMS = ["sensor"]
@@ -76,23 +72,10 @@ type TileCacheConfigEntry = ConfigEntry[Relay]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the view once; turn a YAML `tile_cache:` into a config entry."""
+    """Register the view once."""
     if not hass.data.get(VIEW_KEY):
         hass.http.register_view(TileCacheView(hass))
         hass.data[VIEW_KEY] = True
-    if DOMAIN in config:
-        ir.async_create_issue(
-            hass,
-            DOMAIN,
-            "yaml_deprecated",
-            is_fixable=False,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key="yaml_deprecated",
-        )
-        if not hass.config_entries.async_entries(DOMAIN):
-            hass.async_create_task(
-                hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_IMPORT}, data={})
-            )
     return True
 
 
@@ -103,10 +86,6 @@ def default_cache_dir(hass: HomeAssistant) -> str:
 
 
 def build_settings(hass: HomeAssistant, options: dict) -> Settings:
-    pages = set(LEGACY_PAGE_HOSTS)
-    for url in (hass.config.external_url, hass.config.internal_url):
-        if url and urlsplit(url).hostname:
-            pages.add(urlsplit(url).hostname)
     return Settings(
         cache_dir=options.get(CONF_CACHE_DIR) or default_cache_dir(hass),
         keep_s=float(options.get(CONF_KEEP_DAYS, DEFAULT_KEEP_DAYS)) * 86400,
@@ -115,9 +94,7 @@ def build_settings(hass: HomeAssistant, options: dict) -> Settings:
         short_s=int(options.get(CONF_SHORT_S, DEFAULT_SHORT_S)),
         client_per_min=int(options.get(CONF_CLIENT_PER_MIN, DEFAULT_CLIENT_PER_MIN)),
         total_per_min=int(options.get(CONF_TOTAL_PER_MIN, DEFAULT_TOTAL_PER_MIN)),
-        legacy=bool(options.get(CONF_LEGACY, False)),
         min_free_pct=float(options.get(CONF_MIN_FREE_PCT, DEFAULT_MIN_FREE_PCT)),
-        pages=frozenset(pages),
     )
 
 

@@ -71,7 +71,6 @@ Then *Settings → Devices & services → Add integration → Tile cache*.
 | Frames younger than this are not stored | 15 min | Recent and forecast frames still change |
 | Browser max-age for recent frames | 60 s | Also how long GetCapabilities is kept in memory |
 | Upstream fetches per client / in total | 1500 / 3000 per minute | Cache hits do not count |
-| Also accept old URLs without the secret | off | Only for moving from the YAML version |
 | Generate a new secret | – | Old dashboard URLs stop working at once |
 
 ## Security
@@ -97,13 +96,6 @@ your map card.
   register on the EUMETSAT EO Portal, get consumer key and secret at <https://api.eumetsat.int/api-key/>, and use
   them with the EUMETSAT preset (OAuth2, token URL `https://api.eumetsat.int/token`). EUMETSAT's GeoServer slows
   down bursts of requests; the cache helps.
-
-## Moving from the YAML version (0.x)
-
-If your configuration still has `tile_cache:`, the integration imports it once at start-up: DWD and EUMETSAT
-as providers (without keys: add one under *Edit provider* if a layer needs it), and *Also accept old URLs without the
-secret* switched on, so existing dashboards keep working. A repair issue lists the remaining steps: remove
-`tile_cache:` from YAML, change the dashboard URLs to the new prefix, switch old URLs off.
 
 ## Development
 

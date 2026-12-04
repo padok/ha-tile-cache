@@ -24,13 +24,11 @@
           "short_seconds": "Browser-max-age für aktuelle Bilder und Capabilities",
           "client_fetches_per_minute": "Abrufe pro Client und Minute",
           "total_fetches_per_minute": "Abrufe pro Minute insgesamt",
-          "legacy_urls": "Auch alte URLs ohne Geheimnis annehmen",
           "new_secret": "Neues Geheimnis erzeugen"
         },
         "data_description": {
           "cache_dir": "Leer: {default_dir}",
           "fresh_minutes": "Aktuelle und Vorhersage-Bilder können sich noch ändern; sie werden weitergereicht, aber nicht gespeichert.",
-          "legacy_urls": "Nur für den Umstieg von der YAML-Version: alte URLs funktionieren, solange die Anfrage von den eigenen Seiten dieses Home Assistant kommt. Header lassen sich fälschen; abschalten, sobald die Dashboards die neuen URLs nutzen.",
           "new_secret": "Alte Dashboard-URLs funktionieren sofort nicht mehr.",
           "min_free_percent": "Darunter werden die ältesten gespeicherten Bilder gelöscht und neue nicht gespeichert; Karten funktionieren weiter, nur ohne Cache. 0 = aus."
         }
@@ -73,11 +71,11 @@
           },
           "data_description": {
             "slug": "Steht in Dashboard-URLs nach dem Geheimnis, z. B. maps.dwd.de. Kleinbuchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.",
-            "base_url": "Schema und Host des Kartenservers, z. B. https://maps.dwd.de",
+            "base_url": "Schema und Host des Kartenservers, z. B. {example_base_url}",
             "path_prefix": "Nur Pfade mit diesem Anfang werden weitergeleitet, z. B. geoserver/. Leer erlaubt jeden Pfad des Servers.",
             "api_key": "Wird auf dem Server an jede Anfrage gehängt. Leer lassen, um den gespeicherten Schlüssel zu behalten.",
             "client_secret": "Leer lassen, um das gespeicherte Secret zu behalten.",
-            "token_url": "Für OAuth2 Client Credentials (EUMETSAT: https://api.eumetsat.int/token). Das Token wird automatisch erneuert.",
+            "token_url": "Für OAuth2 Client Credentials (EUMETSAT: {example_token_url}). Das Token wird automatisch erneuert.",
             "disk_cache": "Aus: von diesem Anbieter wird nichts gespeichert, Bilder werden nur weitergereicht."
           }
         },
@@ -102,11 +100,11 @@
           },
           "data_description": {
             "slug": "Steht in Dashboard-URLs nach dem Geheimnis, z. B. maps.dwd.de. Kleinbuchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.",
-            "base_url": "Schema und Host des Kartenservers, z. B. https://maps.dwd.de",
+            "base_url": "Schema und Host des Kartenservers, z. B. {example_base_url}",
             "path_prefix": "Nur Pfade mit diesem Anfang werden weitergeleitet, z. B. geoserver/. Leer erlaubt jeden Pfad des Servers.",
             "api_key": "Wird auf dem Server an jede Anfrage gehängt. Leer lassen, um den gespeicherten Schlüssel zu behalten.",
             "client_secret": "Leer lassen, um das gespeicherte Secret zu behalten.",
-            "token_url": "Für OAuth2 Client Credentials (EUMETSAT: https://api.eumetsat.int/token). Das Token wird automatisch erneuert.",
+            "token_url": "Für OAuth2 Client Credentials (EUMETSAT: {example_token_url}). Das Token wird automatisch erneuert.",
             "disk_cache": "Aus: von diesem Anbieter wird nichts gespeichert, Bilder werden nur weitergereicht."
           }
         }
@@ -147,12 +145,6 @@
         "getcapabilities": "GetCapabilities",
         "getlegendgraphic": "GetLegendGraphic"
       }
-    }
-  },
-  "issues": {
-    "yaml_deprecated": {
-      "title": "Tile Cache wird jetzt in der Oberfläche eingerichtet",
-      "description": "Der YAML-Eintrag `tile_cache:` wurde übernommen (DWD und EUMETSAT, ohne Schlüssel). Alte Dashboard-URLs funktionieren vorerst weiter.\n\n1. `tile_cache:` aus der YAML-Konfiguration entfernen.\n2. Einstellungen > Geräte & Dienste > Tile Cache > Konfigurieren öffnen, den URL-Anfang kopieren und in den Dashboards `/api/tile_cache/` damit ersetzen.\n3. \"Auch alte URLs ohne Geheimnis annehmen\" abschalten."
     }
   },
   "entity": {

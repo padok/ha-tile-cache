@@ -49,7 +49,6 @@ from .const import (
     CONF_FRESH_MIN,
     CONF_KEEP_DAYS,
     CONF_KEY_PARAM,
-    CONF_LEGACY,
     CONF_MIN_FREE_PCT,
     CONF_NEW_SECRET,
     CONF_PARALLEL,
@@ -68,18 +67,18 @@ from .const import (
     DEFAULT_KEY_PARAM,
     DEFAULT_MIN_FREE_PCT,
     DEFAULT_PARALLEL,
-    DEFAULT_PATH_PREFIX,
     DEFAULT_PROVIDER_PER_MIN,
     DEFAULT_SHORT_S,
     DEFAULT_TOTAL_PER_MIN,
     DOMAIN,
-    LEGACY_PROVIDERS,
     REQUEST_TYPES,
     SUBENTRY_PROVIDER,
 )
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,62}$")
 SECRET_FIELDS = (CONF_API_KEY, CONF_CLIENT_SECRET)
+# example URLs for the field descriptions (hassfest keeps URLs out of translation strings)
+EXAMPLES = {"example_base_url": "https://maps.dwd.de", "example_token_url": "https://api.eumetsat.int/token"}
 
 PRESETS: dict[str, dict[str, Any]] = {
     "dwd": {
@@ -127,7 +126,6 @@ def default_options() -> dict[str, Any]:
         CONF_SHORT_S: DEFAULT_SHORT_S,
         CONF_CLIENT_PER_MIN: DEFAULT_CLIENT_PER_MIN,
         CONF_TOTAL_PER_MIN: DEFAULT_TOTAL_PER_MIN,
-        CONF_LEGACY: False,
     }
 
 
@@ -144,36 +142,6 @@ class TileCacheConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_show_form(step_id="user")
         return self.async_create_entry(title="Tile cache", data={CONF_SECRET: new_secret()}, options=default_options())
 
-    async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
-        """`tile_cache:` in YAML (version 0.x): DWD and EUMETSAT without keys, old URLs kept until switched off.
-
-        A key the old version read from secrets.yaml is not taken over: add it under Edit provider if a layer needs it.
-        """
-        if self._async_current_entries():
-            return self.async_abort(reason="single_instance_allowed")
-        subentries = []
-        for legacy in LEGACY_PROVIDERS:
-            data = {
-                CONF_SLUG: legacy[CONF_SLUG],
-                CONF_BASE_URL: legacy[CONF_BASE_URL],
-                CONF_PATH_PREFIX: DEFAULT_PATH_PREFIX,
-                CONF_REQUESTS: list(REQUEST_TYPES),
-                CONF_AUTH: AUTH_NONE,
-                CONF_KEY_PARAM: DEFAULT_KEY_PARAM,
-                CONF_PARALLEL: DEFAULT_PARALLEL,
-                CONF_PROVIDER_PER_MIN: DEFAULT_PROVIDER_PER_MIN,
-                CONF_DISK_CACHE: True,
-            }
-            subentries.append(
-                {"subentry_type": SUBENTRY_PROVIDER, "title": legacy["title"], "data": data, "unique_id": legacy[CONF_SLUG]}
-            )
-        return self.async_create_entry(
-            title="Tile cache",
-            data={CONF_SECRET: new_secret()},
-            options=default_options() | {CONF_LEGACY: True},
-            subentries=subentries,
-        )
-
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
@@ -186,7 +154,7 @@ class TileCacheConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class TileCacheOptionsFlow(OptionsFlow):
-    """Cache settings, limits, legacy URLs and the secret."""
+    """Cache settings, limits and the secret."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         entry = self.config_entry
@@ -206,7 +174,6 @@ class TileCacheOptionsFlow(OptionsFlow):
                 vol.Required(CONF_SHORT_S): _num(0, 3600, 1, "s"),
                 vol.Required(CONF_CLIENT_PER_MIN): _num(1, 100000),
                 vol.Required(CONF_TOTAL_PER_MIN): _num(1, 100000),
-                vol.Required(CONF_LEGACY): BooleanSelector(),
                 vol.Required(CONF_NEW_SECRET, default=False): BooleanSelector(),
             }
         )
@@ -259,6 +226,7 @@ class ProviderSubentryFlow(ConfigSubentryFlow):
             step_id="provider",
             data_schema=self.add_suggested_values_to_schema(_provider_schema(), self._defaults),
             errors=errors,
+            description_placeholders=EXAMPLES,
         )
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
@@ -283,7 +251,8 @@ class ProviderSubentryFlow(ConfigSubentryFlow):
                 "url": f"{relay_base(self.hass, entry.data[CONF_SECRET])}/{subentry.data[CONF_SLUG]}/"
                 f"{subentry.data.get(CONF_PATH_PREFIX, '')}…",
                 "base": subentry.data[CONF_BASE_URL],
-            },
+            }
+            | EXAMPLES,
         )
 
     async def _validate(

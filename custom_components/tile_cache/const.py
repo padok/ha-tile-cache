@@ -19,7 +19,6 @@ CONF_FRESH_MIN = "fresh_minutes"
 CONF_SHORT_S = "short_seconds"
 CONF_CLIENT_PER_MIN = "client_fetches_per_minute"
 CONF_TOTAL_PER_MIN = "total_fetches_per_minute"
-CONF_LEGACY = "legacy_urls"
 CONF_NEW_SECRET = "new_secret"
 
 DEFAULT_KEEP_DAYS = 7
@@ -55,13 +54,3 @@ DEFAULT_KEY_PARAM = "access_token"
 DEFAULT_PARALLEL = 6
 DEFAULT_PROVIDER_PER_MIN = 1500
 
-# the providers of the YAML-era integration (imported once from `tile_cache:`)
-LEGACY_PROVIDERS = [
-    {"title": "DWD", CONF_SLUG: "maps.dwd.de", CONF_BASE_URL: "https://maps.dwd.de"},
-    {
-        "title": "EUMETSAT",
-        CONF_SLUG: "view.eumetsat.int",
-        CONF_BASE_URL: "https://view.eumetsat.int",
-    },
-]
-LEGACY_PAGE_HOSTS = {"cast.home-assistant.io"}

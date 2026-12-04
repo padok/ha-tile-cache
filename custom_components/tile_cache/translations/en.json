@@ -24,13 +24,11 @@
           "short_seconds": "Browser max-age for recent frames and capabilities",
           "client_fetches_per_minute": "Upstream fetches per client per minute",
           "total_fetches_per_minute": "Upstream fetches per minute in total",
-          "legacy_urls": "Also accept old URLs without the secret",
           "new_secret": "Generate a new secret"
         },
         "data_description": {
           "cache_dir": "Empty: {default_dir}",
           "fresh_minutes": "Recent and forecast frames may still change, so they are relayed but not kept.",
-          "legacy_urls": "Only for moving from the YAML version: old URLs work while the request comes from this Home Assistant's own pages. Headers can be faked; switch this off once dashboards use the new URLs.",
           "new_secret": "Old dashboard URLs stop working immediately.",
           "min_free_percent": "Below it, the oldest cached frames are deleted and new ones are not stored; maps keep working, relayed without cache. 0 = off."
         }
@@ -73,11 +71,11 @@
           },
           "data_description": {
             "slug": "Appears in dashboard URLs after the secret, e.g. maps.dwd.de. Lower case letters, digits, dot, dash, underscore.",
-            "base_url": "Scheme and host of the map server, e.g. https://maps.dwd.de",
+            "base_url": "Scheme and host of the map server, e.g. {example_base_url}",
             "path_prefix": "Only paths starting with this are relayed, e.g. geoserver/. Empty allows every path on the server.",
             "api_key": "Added on the server to each request. Leave empty to keep the stored key.",
             "client_secret": "Leave empty to keep the stored secret.",
-            "token_url": "For OAuth2 client credentials (EUMETSAT: https://api.eumetsat.int/token). The token is renewed automatically.",
+            "token_url": "For OAuth2 client credentials (EUMETSAT: {example_token_url}). The token is renewed automatically.",
             "disk_cache": "Off: nothing from this provider is written to disk, frames are only relayed."
           }
         },
@@ -102,11 +100,11 @@
           },
           "data_description": {
             "slug": "Appears in dashboard URLs after the secret, e.g. maps.dwd.de. Lower case letters, digits, dot, dash, underscore.",
-            "base_url": "Scheme and host of the map server, e.g. https://maps.dwd.de",
+            "base_url": "Scheme and host of the map server, e.g. {example_base_url}",
             "path_prefix": "Only paths starting with this are relayed, e.g. geoserver/. Empty allows every path on the server.",
             "api_key": "Added on the server to each request. Leave empty to keep the stored key.",
             "client_secret": "Leave empty to keep the stored secret.",
-            "token_url": "For OAuth2 client credentials (EUMETSAT: https://api.eumetsat.int/token). The token is renewed automatically.",
+            "token_url": "For OAuth2 client credentials (EUMETSAT: {example_token_url}). The token is renewed automatically.",
             "disk_cache": "Off: nothing from this provider is written to disk, frames are only relayed."
           }
         }
@@ -147,12 +145,6 @@
         "getcapabilities": "GetCapabilities",
         "getlegendgraphic": "GetLegendGraphic"
       }
-    }
-  },
-  "issues": {
-    "yaml_deprecated": {
-      "title": "Tile cache is now set up in the UI",
-      "description": "Your `tile_cache:` YAML entry was imported (DWD and EUMETSAT, without keys). Old dashboard URLs keep working for now.\n\n1. Remove `tile_cache:` from your YAML configuration.\n2. Open Settings > Devices & services > Tile cache > Configure, copy the URL prefix and replace `/api/tile_cache/` with it in your dashboards.\n3. Switch off \"Also accept old URLs without the secret\"."
     }
   },
   "entity": {

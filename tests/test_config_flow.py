@@ -5,8 +5,6 @@ from __future__ import annotations
 from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import issue_registry as ir
-from homeassistant.setup import async_setup_component
 
 from custom_components.tile_cache.const import (
     AUTH_KEY,
@@ -17,7 +15,6 @@ from custom_components.tile_cache.const import (
     CONF_CAP_GB,
     CONF_CLIENT_ID,
     CONF_CLIENT_SECRET,
-    CONF_LEGACY,
     CONF_NEW_SECRET,
     CONF_SECRET,
     CONF_SLUG,
@@ -36,7 +33,6 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     entry = result["result"]
     assert len(entry.data[CONF_SECRET]) >= 32
-    assert entry.options[CONF_LEGACY] is False
     # only one instance
     again = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert again["type"] is FlowResultType.ABORT
@@ -171,24 +167,6 @@ async def test_options_and_new_secret(hass: HomeAssistant, make_entry) -> None:
     relay = hass.data[DOMAIN]
     assert relay.secret == entry.data[CONF_SECRET]
     assert relay.settings.cap_bytes == int(1.5 * 1024**3)
-
-
-async def test_yaml_import(hass: HomeAssistant) -> None:
-    with open(hass.config.path("secrets.yaml"), "w", encoding="utf-8") as f:  # noqa: ASYNC230 - test setup
-        f.write("other: x\neumetsat_access_token: 'TOKEN-FROM-SECRETS'\n")
-    assert await async_setup_component(hass, DOMAIN, {DOMAIN: None})
-    await hass.async_block_till_done()
-    (entry,) = hass.config_entries.async_entries(DOMAIN)
-    assert entry.options[CONF_LEGACY] is True
-    subs = {s.data[CONF_SLUG]: s for s in entry.subentries.values()}
-    # the old version's secrets.yaml key is not taken over (EUMETSAT View needs none)
-    assert {slug: s.data[CONF_AUTH] for slug, s in subs.items()} == {
-        "maps.dwd.de": AUTH_NONE,
-        "view.eumetsat.int": AUTH_NONE,
-    }
-    assert "TOKEN-FROM-SECRETS" not in str(entry.subentries)
-    assert ir.async_get(hass).async_get_issue(DOMAIN, "yaml_deprecated")
-    assert hass.data[DOMAIN].settings.legacy
 
 
 async def test_diagnostics_redacted(hass: HomeAssistant, make_entry) -> None:

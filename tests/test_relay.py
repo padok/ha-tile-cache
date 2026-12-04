@@ -8,7 +8,6 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
 import pytest
-from homeassistant.core_config import async_process_ha_core_config
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.tile_cache.const import (
@@ -18,7 +17,6 @@ from custom_components.tile_cache.const import (
     CONF_CLIENT_PER_MIN,
     CONF_CLIENT_SECRET,
     CONF_DISK_CACHE,
-    CONF_LEGACY,
     CONF_PROVIDER_PER_MIN,
     CONF_TOKEN_URL,
     DOMAIN,
@@ -48,7 +46,7 @@ async def test_wrong_or_missing_secret_is_404(setup, aioclient_mock: AiohttpClie
     _entry, client = await setup()
     for path in (
         f"/api/tile_cache/wrong/maps.dwd.de/geoserver/dwd/Radar/ows?{getmap()}",
-        f"/api/tile_cache/maps.dwd.de/geoserver/dwd/Radar/ows?{getmap()}",  # legacy form, legacy off
+        f"/api/tile_cache/maps.dwd.de/geoserver/dwd/Radar/ows?{getmap()}",  # no secret
         f"/api/tile_cache/{SECRET[:-1]}/maps.dwd.de/geoserver/dwd/Radar/ows?{getmap()}",
     ):
         resp = await client.get(path)
@@ -212,19 +210,6 @@ def test_window_slides() -> None:
     assert window.full()
     now[0] += 0.2
     assert not window.full()
-
-
-async def test_legacy_urls_need_page_origin(hass, setup, aioclient_mock) -> None:
-    await async_process_ha_core_config(hass, {"external_url": "https://ha.example.org"})
-    aioclient_mock.get(DWD, content=PNG, headers={"Content-Type": "image/png"})
-    _entry, client = await setup(options={CONF_LEGACY: True})
-    url = f"/api/tile_cache/maps.dwd.de/geoserver/dwd/Radar/ows?{getmap(60)}"
-    assert (await client.get(url)).status == 403
-    assert (await client.get(url, headers={"Origin": "https://evil.example"})).status == 403
-    assert (await client.get(url, headers={"Origin": "https://ha.example.org"})).status == 200
-    assert (await client.get(url, headers={"Referer": "https://cast.home-assistant.io/x"})).status == 200
-    # the secret URL works at the same time
-    assert (await client.get(f"/api/tile_cache/{SECRET}/maps.dwd.de/geoserver/dwd/Radar/ows?{getmap(60)}")).status == 200
 
 
 async def test_oauth_token_fetched_once_and_scrubbed(setup, aioclient_mock) -> None:

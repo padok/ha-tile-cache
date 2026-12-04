@@ -15,7 +15,7 @@ import shutil
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from urllib.parse import quote, quote_plus, urlsplit
+from urllib.parse import quote, quote_plus
 
 from aiohttp import BasicAuth, ClientSession, ClientTimeout, web
 from homeassistant.components.http import HomeAssistantView
@@ -100,9 +100,7 @@ class Settings:
     short_s: int
     client_per_min: int
     total_per_min: int
-    legacy: bool = False
     min_free_pct: float = 0.0
-    pages: frozenset[str] = frozenset()
 
 
 class Relay:
@@ -182,24 +180,12 @@ class Relay:
         parts = rest.split("/", 2)
         if len(parts) == 3 and hmac.compare_digest(parts[0].encode(), self.secret.encode()):
             slug, path = parts[1], parts[2]
-        elif self.settings.legacy and len(parts) >= 2 and parts[0] in self.providers:
-            # URLs of the YAML-era integration: no secret, only the page check (a script can fake it)
-            slug, path = parts[0], rest.split("/", 1)[1]
-            if not self._from_our_page(request):
-                return web.Response(status=403, text="only for this Home Assistant's own pages")
         else:
             return web.Response(status=404)
         provider = self.providers.get(slug)
         if provider is None or not _safe_path(path) or not path.startswith(provider.path_prefix):
             return web.Response(status=404)
         return provider, path
-
-    def _from_our_page(self, request: web.Request) -> bool:
-        for header in ("Origin", "Referer"):
-            value = request.headers.get(header)
-            if value and urlsplit(value).hostname in self.settings.pages:
-                return True
-        return False
 
     def _may_fetch(self, client: str, provider: Provider) -> bool:
         """Count one upstream fetch; False when the client, the provider or everyone is over the limit."""
