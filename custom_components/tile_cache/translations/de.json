@@ -1,0 +1,180 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tile Cache",
+        "description": "Leitet Kartenbilder (WMS) für Karten in Dashboards weiter und speichert sie zwischen. Danach Anbieter mit **Anbieter hinzufügen** anlegen; **Konfigurieren** zeigt den URL-Anfang für Dashboards."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Tile Cache ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cache-Einstellungen",
+        "description": "Dashboard-URLs beginnen mit:\n\n`{base_url}/<URL-Name des Anbieters>/<Pfad>`\n\nDas Geheimnis in diesem Anfang hält Fremde vom Relay fern: wie ein Passwort behandeln.",
+        "data": {
+          "cache_dir": "Cache-Ordner",
+          "keep_days": "Vergangene Bilder behalten für",
+          "cap_gb": "Maximale Cache-Größe",
+          "min_free_percent": "Mindestens so viel der Festplatte frei halten",
+          "fresh_minutes": "Jüngere Bilder werden nicht gespeichert",
+          "short_seconds": "Browser-max-age für aktuelle Bilder und Capabilities",
+          "client_fetches_per_minute": "Abrufe pro Client und Minute",
+          "total_fetches_per_minute": "Abrufe pro Minute insgesamt",
+          "legacy_urls": "Auch alte URLs ohne Geheimnis annehmen",
+          "new_secret": "Neues Geheimnis erzeugen"
+        },
+        "data_description": {
+          "cache_dir": "Leer: {default_dir}",
+          "fresh_minutes": "Aktuelle und Vorhersage-Bilder können sich noch ändern; sie werden weitergereicht, aber nicht gespeichert.",
+          "legacy_urls": "Nur für den Umstieg von der YAML-Version: alte URLs funktionieren, solange die Anfrage von den eigenen Seiten dieses Home Assistant kommt. Header lassen sich fälschen; abschalten, sobald die Dashboards die neuen URLs nutzen.",
+          "new_secret": "Alte Dashboard-URLs funktionieren sofort nicht mehr.",
+          "min_free_percent": "Darunter werden die ältesten gespeicherten Bilder gelöscht und neue nicht gespeichert; Karten funktionieren weiter, nur ohne Cache. 0 = aus."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "provider": {
+      "entry_type": "Anbieter",
+      "initiate_flow": {
+        "user": "Anbieter hinzufügen",
+        "reconfigure": "Anbieter bearbeiten"
+      },
+      "step": {
+        "user": {
+          "title": "Anbieter hinzufügen",
+          "description": "Mit einer Vorlage beginnen; auf der nächsten Seite lässt sich alles ändern.",
+          "data": {
+            "preset": "Vorlage"
+          }
+        },
+        "provider": {
+          "title": "Anbieter",
+          "description": "Kartenserver, der weitergeleitet wird. Nutzungsbedingungen prüfen und den verlangten Quellenvermerk in der Karte anzeigen.",
+          "data": {
+            "title": "Name",
+            "slug": "URL-Name",
+            "base_url": "Serveradresse",
+            "path_prefix": "Erlaubter Pfad-Anfang",
+            "requests": "Erlaubte WMS-Anfragen",
+            "auth": "Anmeldung",
+            "api_key": "API-Schlüssel",
+            "key_param": "Query-Parameter für Schlüssel oder Token",
+            "token_url": "Token-URL",
+            "client_id": "Client-ID (Consumer Key)",
+            "client_secret": "Client-Secret (Consumer Secret)",
+            "parallel": "Gleichzeitige Anfragen an diesen Server",
+            "fetches_per_minute": "Abrufe von diesem Server pro Minute",
+            "disk_cache": "Vergangene Bilder auf der Festplatte behalten"
+          },
+          "data_description": {
+            "slug": "Steht in Dashboard-URLs nach dem Geheimnis, z. B. maps.dwd.de. Kleinbuchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.",
+            "base_url": "Schema und Host des Kartenservers, z. B. https://maps.dwd.de",
+            "path_prefix": "Nur Pfade mit diesem Anfang werden weitergeleitet, z. B. geoserver/. Leer erlaubt jeden Pfad des Servers.",
+            "api_key": "Wird auf dem Server an jede Anfrage gehängt. Leer lassen, um den gespeicherten Schlüssel zu behalten.",
+            "client_secret": "Leer lassen, um das gespeicherte Secret zu behalten.",
+            "token_url": "Für OAuth2 Client Credentials (EUMETSAT: https://api.eumetsat.int/token). Das Token wird automatisch erneuert.",
+            "disk_cache": "Aus: von diesem Anbieter wird nichts gespeichert, Bilder werden nur weitergereicht."
+          }
+        },
+        "reconfigure": {
+          "title": "Anbieter bearbeiten",
+          "description": "Dashboard-URL für diesen Anbieter: `{url}` (weitergeleitet an {base}).",
+          "data": {
+            "title": "Name",
+            "slug": "URL-Name",
+            "base_url": "Serveradresse",
+            "path_prefix": "Erlaubter Pfad-Anfang",
+            "requests": "Erlaubte WMS-Anfragen",
+            "auth": "Anmeldung",
+            "api_key": "API-Schlüssel",
+            "key_param": "Query-Parameter für Schlüssel oder Token",
+            "token_url": "Token-URL",
+            "client_id": "Client-ID (Consumer Key)",
+            "client_secret": "Client-Secret (Consumer Secret)",
+            "parallel": "Gleichzeitige Anfragen an diesen Server",
+            "fetches_per_minute": "Abrufe von diesem Server pro Minute",
+            "disk_cache": "Vergangene Bilder auf der Festplatte behalten"
+          },
+          "data_description": {
+            "slug": "Steht in Dashboard-URLs nach dem Geheimnis, z. B. maps.dwd.de. Kleinbuchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.",
+            "base_url": "Schema und Host des Kartenservers, z. B. https://maps.dwd.de",
+            "path_prefix": "Nur Pfade mit diesem Anfang werden weitergeleitet, z. B. geoserver/. Leer erlaubt jeden Pfad des Servers.",
+            "api_key": "Wird auf dem Server an jede Anfrage gehängt. Leer lassen, um den gespeicherten Schlüssel zu behalten.",
+            "client_secret": "Leer lassen, um das gespeicherte Secret zu behalten.",
+            "token_url": "Für OAuth2 Client Credentials (EUMETSAT: https://api.eumetsat.int/token). Das Token wird automatisch erneuert.",
+            "disk_cache": "Aus: von diesem Anbieter wird nichts gespeichert, Bilder werden nur weitergereicht."
+          }
+        }
+      },
+      "error": {
+        "invalid_slug": "Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich verwenden (max. 63).",
+        "slug_taken": "Diesen URL-Namen nutzt schon ein anderer Anbieter.",
+        "invalid_url": "Vollständige http(s)-Adresse ohne Query eingeben.",
+        "invalid_prefix": "Der Pfad-Anfang darf kein '..' enthalten.",
+        "no_requests": "Mindestens eine Anfrageart erlauben.",
+        "key_missing": "API-Schlüssel eingeben.",
+        "oauth_missing": "Client-ID und Client-Secret eingeben.",
+        "token_failed": "Kein Token von der Token-URL. URL, Client-ID und Secret prüfen."
+      },
+      "abort": {
+        "reconfigure_successful": "Anbieter gespeichert."
+      }
+    }
+  },
+  "selector": {
+    "preset": {
+      "options": {
+        "dwd": "Deutscher Wetterdienst (maps.dwd.de)",
+        "eumetsat": "EUMETSAT View (view.eumetsat.int)",
+        "custom": "Anderer WMS-Server"
+      }
+    },
+    "auth": {
+      "options": {
+        "none": "Keine",
+        "key": "Fester API-Schlüssel",
+        "oauth": "OAuth2 Client Credentials (Token wird automatisch erneuert)"
+      }
+    },
+    "request_type": {
+      "options": {
+        "getmap": "GetMap",
+        "getcapabilities": "GetCapabilities",
+        "getlegendgraphic": "GetLegendGraphic"
+      }
+    }
+  },
+  "issues": {
+    "yaml_deprecated": {
+      "title": "Tile Cache wird jetzt in der Oberfläche eingerichtet",
+      "description": "Der YAML-Eintrag `tile_cache:` wurde übernommen (DWD und EUMETSAT, ohne Schlüssel). Alte Dashboard-URLs funktionieren vorerst weiter.\n\n1. `tile_cache:` aus der YAML-Konfiguration entfernen.\n2. Einstellungen > Geräte & Dienste > Tile Cache > Konfigurieren öffnen, den URL-Anfang kopieren und in den Dashboards `/api/tile_cache/` damit ersetzen.\n3. \"Auch alte URLs ohne Geheimnis annehmen\" abschalten."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cache_size": {
+        "name": "Cachegröße"
+      },
+      "cache_limit": {
+        "name": "Cache-Grenze"
+      },
+      "hits": {
+        "name": "Aus dem Cache"
+      },
+      "fetches": {
+        "name": "Vom Anbieter geladen"
+      },
+      "limited": {
+        "name": "Vom Ratenlimit abgewiesen"
+      },
+      "errors": {
+        "name": "Anbieterfehler"
+      }
+    }
+  }
+}
