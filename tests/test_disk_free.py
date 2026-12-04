@@ -39,10 +39,15 @@ def _files(root) -> list[str]:
     return sorted(f for _d, _s, names in os.walk(root) for f in names)
 
 
+def name(i: int) -> str:
+    """A cache file name (40 hex digits): prune only ever touches those."""
+    return f"{i:040x}"
+
+
 def _fill(root, n: int) -> None:
     os.makedirs(root, exist_ok=True)
     for i in range(n):
-        p = os.path.join(root, f"f{i}")
+        p = os.path.join(root, name(i))
         with open(p, "wb") as f:
             f.write(b"x" * 500)
         t = time.time() - 1000 + i
@@ -51,16 +56,16 @@ def _fill(root, n: int) -> None:
 
 def test_prune_down_to_free_limit(tmp_path) -> None:
     root = tmp_path / "c"
-    _fill(root, 10)  # 5000 bytes of cache
+    _fill(root / "p" / "00", 10)  # 5000 bytes of cache
     disk = FakeDisk(root, other=4000)  # 1000 free = 10 %
     removed, size, low = prune(str(root), keep_s=3600, cap=10**9, min_free=15, usage=disk)
     assert (removed, size, low) == (1, 4500, False)  # 500 more free -> 15 %
-    assert _files(root) == [f"f{i}" for i in range(1, 10)]  # the oldest went
+    assert _files(root) == [name(i) for i in range(1, 10)]  # the oldest went
 
 
 def test_prune_empties_cache_and_reports_low(tmp_path) -> None:
     root = tmp_path / "c"
-    _fill(root, 4)
+    _fill(root / "p" / "00", 4)
     disk = FakeDisk(root, other=9000)  # even an empty cache leaves only 10 %
     removed, size, low = prune(str(root), keep_s=3600, cap=10**9, min_free=15, usage=disk)
     assert (removed, size, low) == (4, 0, True)
@@ -69,7 +74,7 @@ def test_prune_empties_cache_and_reports_low(tmp_path) -> None:
 
 def test_prune_free_rule_off(tmp_path) -> None:
     root = tmp_path / "c"
-    _fill(root, 4)
+    _fill(root / "p" / "00", 4)
     disk = FakeDisk(root, other=9000)
     assert prune(str(root), keep_s=3600, cap=10**9, min_free=0, usage=disk) == (0, 2000, False)
     assert disk.calls == 0
@@ -122,13 +127,13 @@ async def test_low_disk_deletes_oldest_then_stores(
 ) -> None:
     aioclient_mock.get(DWD, content=PNG, headers={"Content-Type": "image/png"})
     old = tmp_path / "cache" / "maps.dwd.de" / "aa"
-    _fill(old, 6)  # 3000 bytes of older frames
+    _fill(old, 6)  # 3000 bytes of older frames (the new frame may land in the same folder)
     relay, _disk, _now, client = await _relay(hass, make_entry, hass_client_no_auth, tmp_path, 15, other=6000)
     # 10 % free: the oldest frames go until 15 % are free, then the new frame is stored
     assert (await client.get(_getmap())).status == 200
     assert not relay.disk_low
-    left = _files(old)
-    assert left == [f"f{i}" for i in range(1, 6)]
+    left = [f for f in _files(old) if f in {name(i) for i in range(6)}]
+    assert left == [name(i) for i in range(1, 6)]
 
 
 async def test_option_zero_is_off(hass, make_entry, hass_client_no_auth, aioclient_mock, tmp_path) -> None:

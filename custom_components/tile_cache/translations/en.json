@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Tile cache",
-        "description": "Relays and caches map images (WMS) for dashboard map cards. After setup, add providers with **Add provider**; **Configure** shows the URL prefix for dashboards."
+        "description": "Relays and caches map images for dashboard map cards: WMS (weather radar, satellite) and XYZ map tiles (Mapbox, MapTiler, Thunderforest, Stadia). After setup, add providers with **Add provider**; **Configure** shows the URL prefix for dashboards."
       }
     },
     "abort": {
@@ -17,7 +17,7 @@
         "description": "Dashboard URLs start with:\n\n`{base_url}/PROVIDER-URL-NAME/PATH`\n\nThe secret in this prefix is what keeps strangers from using the relay: treat it like a password.",
         "data": {
           "cache_dir": "Cache folder",
-          "keep_days": "Keep past frames for",
+          "keep_days": "Keep past frames and tiles for",
           "cap_gb": "Maximum cache size",
           "min_free_percent": "Keep at least this much of the disk free",
           "fresh_minutes": "Frames younger than this are not stored",
@@ -33,6 +33,9 @@
           "min_free_percent": "Below it, the oldest cached frames are deleted and new ones are not stored; maps keep working, relayed without cache. 0 = off."
         }
       }
+    },
+    "error": {
+      "cache_dir_reserved": "Use a folder of its own, for example /media/tile_cache, not a top folder such as /media or the configuration folder."
     }
   },
   "config_subentries": {
@@ -58,7 +61,7 @@
             "slug": "URL name",
             "base_url": "Server address",
             "path_prefix": "Allowed path prefix",
-            "requests": "Allowed WMS requests",
+            "requests": "Allowed requests",
             "auth": "Authentication",
             "api_key": "API key",
             "key_param": "Query parameter for the key or token",
@@ -67,7 +70,7 @@
             "client_secret": "Client secret (consumer secret)",
             "parallel": "Parallel requests to this server",
             "fetches_per_minute": "Fetches from this server per minute",
-            "disk_cache": "Keep past frames on disk"
+            "disk_cache": "Keep past frames and tiles on disk"
           },
           "data_description": {
             "slug": "Appears in dashboard URLs after the secret, e.g. maps.dwd.de. Lower case letters, digits, dot, dash, underscore.",
@@ -76,18 +79,20 @@
             "api_key": "Added on the server to each request. Leave empty to keep the stored key.",
             "client_secret": "Leave empty to keep the stored secret.",
             "token_url": "For OAuth2 client credentials (EUMETSAT: {example_token_url}). The token is renewed automatically.",
-            "disk_cache": "Off: nothing from this provider is written to disk, frames are only relayed."
+            "disk_cache": "Off: nothing from this provider is written to disk, images are only relayed. Turn it off where the provider's terms do not allow storing (Mapbox).",
+            "requests": "WMS requests carry a REQUEST parameter. XYZ tiles have none: the path ends in zoom/x/y, e.g. .../5/17/11.png.",
+            "key_param": "Mapbox: access_token, MapTiler: key, Thunderforest: apikey, Stadia: api_key."
           }
         },
         "reconfigure": {
           "title": "Edit provider",
-          "description": "Dashboard URL for this provider: `{url}` (relayed to {base}).",
+          "description": "Dashboard URL for this provider: `{url}` (relayed to {base}).\n\nChanging the URL name breaks dashboard URLs that use the old one.",
           "data": {
             "title": "Name",
             "slug": "URL name",
             "base_url": "Server address",
             "path_prefix": "Allowed path prefix",
-            "requests": "Allowed WMS requests",
+            "requests": "Allowed requests",
             "auth": "Authentication",
             "api_key": "API key",
             "key_param": "Query parameter for the key or token",
@@ -96,7 +101,7 @@
             "client_secret": "Client secret (consumer secret)",
             "parallel": "Parallel requests to this server",
             "fetches_per_minute": "Fetches from this server per minute",
-            "disk_cache": "Keep past frames on disk"
+            "disk_cache": "Keep past frames and tiles on disk"
           },
           "data_description": {
             "slug": "Appears in dashboard URLs after the secret, e.g. maps.dwd.de. Lower case letters, digits, dot, dash, underscore.",
@@ -105,7 +110,9 @@
             "api_key": "Added on the server to each request. Leave empty to keep the stored key.",
             "client_secret": "Leave empty to keep the stored secret.",
             "token_url": "For OAuth2 client credentials (EUMETSAT: {example_token_url}). The token is renewed automatically.",
-            "disk_cache": "Off: nothing from this provider is written to disk, frames are only relayed."
+            "disk_cache": "Off: nothing from this provider is written to disk, images are only relayed. Turn it off where the provider's terms do not allow storing (Mapbox).",
+            "requests": "WMS requests carry a REQUEST parameter. XYZ tiles have none: the path ends in zoom/x/y, e.g. .../5/17/11.png.",
+            "key_param": "Mapbox: access_token, MapTiler: key, Thunderforest: apikey, Stadia: api_key."
           }
         }
       },
@@ -127,9 +134,14 @@
   "selector": {
     "preset": {
       "options": {
-        "dwd": "Deutscher Wetterdienst (maps.dwd.de)",
-        "eumetsat": "EUMETSAT View (view.eumetsat.int)",
-        "custom": "Other WMS server"
+        "dwd": "Deutscher Wetterdienst (maps.dwd.de, WMS)",
+        "eumetsat": "EUMETSAT View (view.eumetsat.int, WMS)",
+        "mapbox": "Mapbox raster tiles (API key)",
+        "maptiler": "MapTiler raster tiles (API key)",
+        "thunderforest": "Thunderforest tiles (API key)",
+        "stadia": "Stadia Maps raster tiles (API key)",
+        "custom": "Other WMS server",
+        "custom_tiles": "Other tile server (XYZ)"
       }
     },
     "auth": {
@@ -143,7 +155,8 @@
       "options": {
         "getmap": "GetMap",
         "getcapabilities": "GetCapabilities",
-        "getlegendgraphic": "GetLegendGraphic"
+        "getlegendgraphic": "GetLegendGraphic",
+        "tile": "XYZ tiles"
       }
     }
   },
@@ -167,6 +180,17 @@
       "errors": {
         "name": "Upstream errors"
       }
+    },
+    "button": {
+      "clear_cache": {
+        "name": "Clear cache"
+      }
+    }
+  },
+  "issues": {
+    "disk_low": {
+      "title": "Tile cache: disk almost full",
+      "description": "Less than {percent} % of the disk holding {folder} is free, even with the cache emptied. Maps keep working, but nothing is stored. Free up space, or lower *Keep at least this much of the disk free* under Tile cache, Configure."
     }
   }
 }

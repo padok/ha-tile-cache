@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
+import tempfile
 import time
 from collections import deque
-from collections.abc import Callable, Mapping
-from datetime import datetime
+from collections.abc import Callable, Iterator, Mapping
+from datetime import UTC, datetime
+
+# Only files with this layout are ever deleted: <root>/<provider>/<2 hex>/<40 hex>[.type], plus our temp files.
+# A cache folder set to a folder that holds other files (/media, /share) never loses those.
+_BUCKET = re.compile(r"^[0-9a-f]{2}$")
+_FILE = re.compile(r"^[0-9a-f]{40}(\.type)?$|^\.[0-9a-f]{40}\.[A-Za-z0-9_]+\.tmp$")
 
 
 def free_percent(root: str, usage: Callable = shutil.disk_usage) -> float:
@@ -17,6 +24,29 @@ def free_percent(root: str, usage: Callable = shutil.disk_usage) -> float:
         path = os.path.dirname(path)
     du = usage(path)
     return 100.0 * du.free / du.total if du.total else 100.0
+
+
+def cache_files(root: str) -> Iterator[str]:
+    """Paths of the files the cache owns under root."""
+    try:
+        providers = list(os.scandir(root))
+    except OSError:
+        return
+    for provider in providers:
+        if not provider.is_dir(follow_symlinks=False):
+            continue
+        try:
+            buckets = [b for b in os.scandir(provider.path) if _BUCKET.match(b.name) and b.is_dir(follow_symlinks=False)]
+        except OSError:
+            continue
+        for bucket in buckets:
+            try:
+                names = os.listdir(bucket.path)
+            except OSError:
+                continue
+            for name in names:
+                if _FILE.match(name):
+                    yield os.path.join(bucket.path, name)
 
 
 def prune(
@@ -32,18 +62,16 @@ def prune(
     cutoff = time.time() - keep_s
     removed = 0
     kept: list[tuple[float, int, str]] = []
-    for dirpath, _dirs, files in os.walk(root):
-        for name in files:
-            path = os.path.join(dirpath, name)
-            try:
-                st = os.stat(path)
-                if st.st_mtime < cutoff:
-                    os.remove(path)
-                    removed += 1
-                else:
-                    kept.append((st.st_mtime, st.st_size, path))
-            except OSError:
-                pass
+    for path in cache_files(root):
+        try:
+            st = os.stat(path)
+            if st.st_mtime < cutoff:
+                os.remove(path)
+                removed += 1
+            else:
+                kept.append((st.st_mtime, st.st_size, path))
+        except OSError:
+            pass
     kept.sort()
     size = sum(k[1] for k in kept)
 
@@ -90,15 +118,27 @@ def read(path: str) -> tuple[bytes, str] | None:
     return data, ctype
 
 
+def _write_atomic(path: str, data: bytes) -> None:
+    """Write via a temp file of our own: concurrent writers of the same frame never share one."""
+    folder, name = os.path.split(path)
+    fd, tmp = tempfile.mkstemp(prefix=f".{name.split('.')[0]}.", suffix=".tmp", dir=folder)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def write(path: str, data: bytes, ctype: str) -> None:
-    """Store a body and its content type; the body appears atomically."""
+    """Store a body and its content type. The type goes first, so a body is never there without it."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "wb") as f:
-        f.write(data)
-    with open(path + ".type", "w", encoding="utf-8") as f:
-        f.write(ctype)
-    os.replace(tmp, path)
+    _write_atomic(path + ".type", ctype.encode())
+    _write_atomic(path, data)
 
 
 def frame_time(query: Mapping[str, str]) -> float | None:
@@ -107,9 +147,11 @@ def frame_time(query: Mapping[str, str]) -> float | None:
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value).timestamp()
+        at = datetime.fromisoformat(value)
     except ValueError:
         return None
+    # WMS times are UTC; one without a zone must not be read as the server's local time
+    return (at if at.tzinfo else at.replace(tzinfo=UTC)).timestamp()
 
 
 class Window:
@@ -123,6 +165,11 @@ class Window:
     def _trim(self, now: float) -> None:
         while self.events and self.events[0] <= now - 60:
             self.events.popleft()
+
+    def recent(self) -> deque[float]:
+        """The events of the last minute."""
+        self._trim(self.clock())
+        return self.events
 
     def full(self) -> bool:
         self._trim(self.clock())

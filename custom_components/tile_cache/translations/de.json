@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Tile Cache",
-        "description": "Leitet Kartenbilder (WMS) für Karten in Dashboards weiter und speichert sie zwischen. Danach Anbieter mit **Anbieter hinzufügen** anlegen; **Konfigurieren** zeigt den URL-Anfang für Dashboards."
+        "description": "Leitet Kartenbilder für Dashboard-Kartenkarten weiter und speichert sie zwischen: WMS (Wetterradar, Satellit) und XYZ-Kartenkacheln (Mapbox, MapTiler, Thunderforest, Stadia). Nach der Einrichtung Anbieter mit **Anbieter hinzufügen** anlegen; **Konfigurieren** zeigt den URL-Anfang für Dashboards."
       }
     },
     "abort": {
@@ -17,7 +17,7 @@
         "description": "Dashboard-URLs beginnen mit:\n\n`{base_url}/URL-NAME-DES-ANBIETERS/PFAD`\n\nDas Geheimnis in diesem Anfang hält Fremde vom Relay fern: wie ein Passwort behandeln.",
         "data": {
           "cache_dir": "Cache-Ordner",
-          "keep_days": "Vergangene Bilder behalten für",
+          "keep_days": "Vergangene Bilder und Kacheln behalten für",
           "cap_gb": "Maximale Cache-Größe",
           "min_free_percent": "Mindestens so viel der Festplatte frei halten",
           "fresh_minutes": "Jüngere Bilder werden nicht gespeichert",
@@ -33,6 +33,9 @@
           "min_free_percent": "Darunter werden die ältesten gespeicherten Bilder gelöscht und neue nicht gespeichert; Karten funktionieren weiter, nur ohne Cache. 0 = aus."
         }
       }
+    },
+    "error": {
+      "cache_dir_reserved": "Einen eigenen Ordner verwenden, z. B. /media/tile_cache, keinen obersten Ordner wie /media oder den Konfigurationsordner."
     }
   },
   "config_subentries": {
@@ -58,7 +61,7 @@
             "slug": "URL-Name",
             "base_url": "Serveradresse",
             "path_prefix": "Erlaubter Pfad-Anfang",
-            "requests": "Erlaubte WMS-Anfragen",
+            "requests": "Erlaubte Anfragen",
             "auth": "Anmeldung",
             "api_key": "API-Schlüssel",
             "key_param": "Query-Parameter für Schlüssel oder Token",
@@ -67,7 +70,7 @@
             "client_secret": "Client-Secret (Consumer Secret)",
             "parallel": "Gleichzeitige Anfragen an diesen Server",
             "fetches_per_minute": "Abrufe von diesem Server pro Minute",
-            "disk_cache": "Vergangene Bilder auf der Festplatte behalten"
+            "disk_cache": "Vergangene Bilder und Kacheln auf der Festplatte behalten"
           },
           "data_description": {
             "slug": "Steht in Dashboard-URLs nach dem Geheimnis, z. B. maps.dwd.de. Kleinbuchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.",
@@ -76,18 +79,20 @@
             "api_key": "Wird auf dem Server an jede Anfrage gehängt. Leer lassen, um den gespeicherten Schlüssel zu behalten.",
             "client_secret": "Leer lassen, um das gespeicherte Secret zu behalten.",
             "token_url": "Für OAuth2 Client Credentials (EUMETSAT: {example_token_url}). Das Token wird automatisch erneuert.",
-            "disk_cache": "Aus: von diesem Anbieter wird nichts gespeichert, Bilder werden nur weitergereicht."
+            "disk_cache": "Aus: von diesem Anbieter wird nichts gespeichert, Bilder werden nur weitergeleitet. Ausschalten, wo die Nutzungsbedingungen das Speichern nicht erlauben (Mapbox).",
+            "requests": "WMS-Anfragen haben einen REQUEST-Parameter. XYZ-Kacheln haben keinen: der Pfad endet auf Zoom/x/y, z. B. .../5/17/11.png.",
+            "key_param": "Mapbox: access_token, MapTiler: key, Thunderforest: apikey, Stadia: api_key."
           }
         },
         "reconfigure": {
           "title": "Anbieter bearbeiten",
-          "description": "Dashboard-URL für diesen Anbieter: `{url}` (weitergeleitet an {base}).",
+          "description": "Dashboard-URL dieses Anbieters: `{url}` (weitergeleitet an {base}).\n\nWird der URL-Name geändert, funktionieren Dashboard-URLs mit dem alten Namen nicht mehr.",
           "data": {
             "title": "Name",
             "slug": "URL-Name",
             "base_url": "Serveradresse",
             "path_prefix": "Erlaubter Pfad-Anfang",
-            "requests": "Erlaubte WMS-Anfragen",
+            "requests": "Erlaubte Anfragen",
             "auth": "Anmeldung",
             "api_key": "API-Schlüssel",
             "key_param": "Query-Parameter für Schlüssel oder Token",
@@ -96,7 +101,7 @@
             "client_secret": "Client-Secret (Consumer Secret)",
             "parallel": "Gleichzeitige Anfragen an diesen Server",
             "fetches_per_minute": "Abrufe von diesem Server pro Minute",
-            "disk_cache": "Vergangene Bilder auf der Festplatte behalten"
+            "disk_cache": "Vergangene Bilder und Kacheln auf der Festplatte behalten"
           },
           "data_description": {
             "slug": "Steht in Dashboard-URLs nach dem Geheimnis, z. B. maps.dwd.de. Kleinbuchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.",
@@ -105,7 +110,9 @@
             "api_key": "Wird auf dem Server an jede Anfrage gehängt. Leer lassen, um den gespeicherten Schlüssel zu behalten.",
             "client_secret": "Leer lassen, um das gespeicherte Secret zu behalten.",
             "token_url": "Für OAuth2 Client Credentials (EUMETSAT: {example_token_url}). Das Token wird automatisch erneuert.",
-            "disk_cache": "Aus: von diesem Anbieter wird nichts gespeichert, Bilder werden nur weitergereicht."
+            "disk_cache": "Aus: von diesem Anbieter wird nichts gespeichert, Bilder werden nur weitergeleitet. Ausschalten, wo die Nutzungsbedingungen das Speichern nicht erlauben (Mapbox).",
+            "requests": "WMS-Anfragen haben einen REQUEST-Parameter. XYZ-Kacheln haben keinen: der Pfad endet auf Zoom/x/y, z. B. .../5/17/11.png.",
+            "key_param": "Mapbox: access_token, MapTiler: key, Thunderforest: apikey, Stadia: api_key."
           }
         }
       },
@@ -127,9 +134,14 @@
   "selector": {
     "preset": {
       "options": {
-        "dwd": "Deutscher Wetterdienst (maps.dwd.de)",
-        "eumetsat": "EUMETSAT View (view.eumetsat.int)",
-        "custom": "Anderer WMS-Server"
+        "dwd": "Deutscher Wetterdienst (maps.dwd.de, WMS)",
+        "eumetsat": "EUMETSAT View (view.eumetsat.int, WMS)",
+        "mapbox": "Mapbox-Rasterkacheln (API-Schlüssel)",
+        "maptiler": "MapTiler-Rasterkacheln (API-Schlüssel)",
+        "thunderforest": "Thunderforest-Kacheln (API-Schlüssel)",
+        "stadia": "Stadia-Maps-Rasterkacheln (API-Schlüssel)",
+        "custom": "Anderer WMS-Server",
+        "custom_tiles": "Anderer Kachelserver (XYZ)"
       }
     },
     "auth": {
@@ -143,7 +155,8 @@
       "options": {
         "getmap": "GetMap",
         "getcapabilities": "GetCapabilities",
-        "getlegendgraphic": "GetLegendGraphic"
+        "getlegendgraphic": "GetLegendGraphic",
+        "tile": "XYZ-Kacheln"
       }
     }
   },
@@ -167,6 +180,17 @@
       "errors": {
         "name": "Anbieterfehler"
       }
+    },
+    "button": {
+      "clear_cache": {
+        "name": "Cache leeren"
+      }
+    }
+  },
+  "issues": {
+    "disk_low": {
+      "title": "Tile cache: Festplatte fast voll",
+      "description": "Auf der Festplatte mit {folder} sind auch bei leerem Cache weniger als {percent} % frei. Karten funktionieren weiter, aber nichts wird gespeichert. Platz schaffen oder *Mindestens so viel der Festplatte frei lassen* unter Tile cache, Konfigurieren senken."
     }
   }
 }

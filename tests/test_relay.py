@@ -109,6 +109,9 @@ async def test_disk_cache_off_for_provider(setup, aioclient_mock, tmp_path) -> N
         ("maps.dwd.de/other/ows?REQUEST=GetMap", 404),  # outside the path prefix
         ("maps.dwd.de/geoserver/../admin?REQUEST=GetMap", 404),
         ("maps.dwd.de/geoserver/%2e%2e/admin?REQUEST=GetMap", 404),
+        # double-encoded dot segment: HA's security filter answers 400; the relay would refuse the % too
+        ("maps.dwd.de/geoserver/%252e%252e/admin?REQUEST=GetMap", 400),
+        ("maps.dwd.de/geoserver/dwd/5/17/11.png", 400),  # tiles not allowed for this provider
         ("maps.dwd.de/geoserver/x%3Fa=b?REQUEST=GetMap", 404),
         ("unknown.example/geoserver/ows?REQUEST=GetMap", 404),
         ("maps.dwd.de/geoserver/dwd/ows?REQUEST=GetFeatureInfo", 400),
@@ -253,18 +256,19 @@ def test_cache_cap_prunes_oldest(tmp_path) -> None:
     from custom_components.tile_cache.cache import prune
 
     root = tmp_path / "c"
-    root.mkdir()
+    bucket = root / "p" / "00"
+    bucket.mkdir(parents=True)
     for i in range(10):
-        p = root / f"f{i}"
+        p = bucket / f"{i:040x}"
         p.write_bytes(b"x" * 100)
         t = time.time() - 100 + i
         os.utime(p, (t, t))
-    old = root / "old"
+    old = bucket / ("e" * 40)
     old.write_bytes(b"x")
     os.utime(old, (1, 1))
     removed, size, _low = prune(str(root), keep_s=3600, cap=500)
     assert not old.exists()
     assert size <= 400
     assert removed == 1 + 6
-    left = sorted(p.name for p in root.iterdir())
-    assert left == ["f6", "f7", "f8", "f9"]
+    left = sorted(p.name for p in bucket.iterdir())
+    assert left == [f"{i:040x}" for i in range(6, 10)]

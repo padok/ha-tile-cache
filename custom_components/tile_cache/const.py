@@ -48,7 +48,9 @@ CONF_PARALLEL = "parallel"
 CONF_PROVIDER_PER_MIN = "fetches_per_minute"
 CONF_DISK_CACHE = "disk_cache"
 
-REQUEST_TYPES = ["getmap", "getcapabilities", "getlegendgraphic"]
+WMS_REQUESTS = ["getmap", "getcapabilities", "getlegendgraphic"]
+TILE_REQUEST = "tile"  # XYZ tiles: no REQUEST parameter, the path ends in z/x/y
+REQUEST_TYPES = [*WMS_REQUESTS, TILE_REQUEST]
 DEFAULT_PATH_PREFIX = "geoserver/"
 DEFAULT_KEY_PARAM = "access_token"
 DEFAULT_PARALLEL = 6

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import secrets
 from typing import Any
@@ -73,6 +74,8 @@ from .const import (
     DOMAIN,
     REQUEST_TYPES,
     SUBENTRY_PROVIDER,
+    TILE_REQUEST,
+    WMS_REQUESTS,
 )
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,62}$")
@@ -97,8 +100,56 @@ PRESETS: dict[str, dict[str, Any]] = {
         CONF_TOKEN_URL: "https://api.eumetsat.int/token",
         CONF_KEY_PARAM: "access_token",
     },
+    # XYZ tile services with an API key. Mapbox: its terms do not allow storing tiles, so the disk cache is off.
+    "mapbox": {
+        "title": "Mapbox",
+        CONF_SLUG: "api.mapbox.com",
+        CONF_BASE_URL: "https://api.mapbox.com",
+        CONF_PATH_PREFIX: "",
+        CONF_REQUESTS: [TILE_REQUEST],
+        CONF_AUTH: AUTH_KEY,
+        CONF_KEY_PARAM: "access_token",
+        CONF_DISK_CACHE: False,
+    },
+    "maptiler": {
+        "title": "MapTiler",
+        CONF_SLUG: "api.maptiler.com",
+        CONF_BASE_URL: "https://api.maptiler.com",
+        CONF_PATH_PREFIX: "maps/",
+        CONF_REQUESTS: [TILE_REQUEST],
+        CONF_AUTH: AUTH_KEY,
+        CONF_KEY_PARAM: "key",
+    },
+    "thunderforest": {
+        "title": "Thunderforest",
+        CONF_SLUG: "tile.thunderforest.com",
+        CONF_BASE_URL: "https://tile.thunderforest.com",
+        CONF_PATH_PREFIX: "",
+        CONF_REQUESTS: [TILE_REQUEST],
+        CONF_AUTH: AUTH_KEY,
+        CONF_KEY_PARAM: "apikey",
+    },
+    "stadia": {
+        "title": "Stadia Maps",
+        CONF_SLUG: "tiles.stadiamaps.com",
+        CONF_BASE_URL: "https://tiles.stadiamaps.com",
+        CONF_PATH_PREFIX: "tiles/",
+        CONF_REQUESTS: [TILE_REQUEST],
+        CONF_AUTH: AUTH_KEY,
+        CONF_KEY_PARAM: "api_key",
+    },
     "custom": {"title": "", CONF_SLUG: "", CONF_BASE_URL: "https://", CONF_PATH_PREFIX: "", CONF_AUTH: AUTH_NONE},
+    "custom_tiles": {
+        "title": "",
+        CONF_SLUG: "",
+        CONF_BASE_URL: "https://",
+        CONF_PATH_PREFIX: "",
+        CONF_REQUESTS: [TILE_REQUEST],
+        CONF_AUTH: AUTH_NONE,
+    },
 }
+# folders that hold other data: never a cache folder (the cache deletes old files in its folder)
+RESERVED_DIRS = {"/", "/config", "/homeassistant", "/media", "/share", "/ssl", "/backup", "/addons", "/addon_configs"}
 
 
 def new_secret() -> str:
@@ -153,17 +204,31 @@ class TileCacheConfigFlow(ConfigFlow, domain=DOMAIN):
         return {SUBENTRY_PROVIDER: ProviderSubentryFlow}
 
 
+def _reserved_dir(hass, folder: str) -> bool:
+    """True for a folder that is not the cache's own (a root of other data) or not absolute."""
+    if not os.path.isabs(folder):
+        return True
+    norm = os.path.normpath(folder).rstrip("/") or "/"
+    reserved = RESERVED_DIRS | {os.path.normpath(hass.config.config_dir)}
+    reserved |= {os.path.normpath(d) for d in hass.config.media_dirs.values()}
+    return norm in reserved
+
+
 class TileCacheOptionsFlow(OptionsFlow):
     """Cache settings, limits and the secret."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         entry = self.config_entry
+        errors: dict[str, str] = {}
         if user_input is not None:
-            if user_input.pop(CONF_NEW_SECRET, False):
-                self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_SECRET: new_secret()})
             user_input[CONF_CACHE_DIR] = (user_input.get(CONF_CACHE_DIR) or "").strip()
-            return self.async_create_entry(data=user_input)
-        current = default_options() | dict(entry.options)
+            if user_input[CONF_CACHE_DIR] and _reserved_dir(self.hass, user_input[CONF_CACHE_DIR]):
+                errors[CONF_CACHE_DIR] = "cache_dir_reserved"
+            else:
+                if user_input.pop(CONF_NEW_SECRET, False):
+                    self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_SECRET: new_secret()})
+                return self.async_create_entry(data=user_input)
+        current = default_options() | dict(entry.options) | (user_input or {})
         schema = vol.Schema(
             {
                 vol.Optional(CONF_CACHE_DIR): TextSelector(),
@@ -180,6 +245,7 @@ class TileCacheOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(schema, current),
+            errors=errors,
             description_placeholders={
                 "base_url": relay_base(self.hass, entry.data[CONF_SECRET]),
                 "default_dir": default_cache_dir(self.hass),
@@ -198,7 +264,7 @@ class ProviderSubentryFlow(ConfigSubentryFlow):
         if user_input is not None:
             preset = PRESETS[user_input["preset"]]
             self._defaults = {
-                CONF_REQUESTS: list(REQUEST_TYPES),
+                CONF_REQUESTS: list(WMS_REQUESTS),
                 CONF_KEY_PARAM: DEFAULT_KEY_PARAM,
                 CONF_PARALLEL: DEFAULT_PARALLEL,
                 CONF_PROVIDER_PER_MIN: DEFAULT_PROVIDER_PER_MIN,

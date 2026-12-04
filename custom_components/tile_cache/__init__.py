@@ -1,8 +1,9 @@
-"""Tile cache: a relay and disk cache for WMS map images shown on Home Assistant dashboards.
+"""Tile cache: a relay and disk cache for map images shown on Home Assistant dashboards.
 
-Map cards (for example map-timeline-card) load radar and satellite frames from the browser. Pointed at
-`/api/tile_cache/<secret>/<provider>/<path>` instead of the provider, the browser gets the same images, but:
-- past frames come from a disk cache and carry a long browser max-age, so the provider sees each frame once;
+Map cards load WMS images (weather radar, satellite) and XYZ tiles (Mapbox, MapTiler, Thunderforest, Stadia) from
+the browser. Pointed at `/api/tile_cache/<secret>/<provider>/<path>` instead of the provider, the browser gets the
+same images, but:
+- past frames and map tiles come from a disk cache with a long browser max-age, so the provider sees each once;
 - API keys and OAuth tokens are added on the server and never reach the browser or the dashboard config;
 - upstream fetches are limited per client, per provider and overall.
 Everything is configured in the UI: the entry's options hold the cache settings, each provider is a subentry.
@@ -18,6 +19,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
@@ -57,8 +59,8 @@ from .const import (
     DEFAULT_SHORT_S,
     DEFAULT_TOTAL_PER_MIN,
     DOMAIN,
-    REQUEST_TYPES,
     SUBENTRY_PROVIDER,
+    WMS_REQUESTS,
 )
 from .relay import Provider, Relay, Settings, TileCacheView
 
@@ -66,7 +68,7 @@ _LOGGER = logging.getLogger(__name__)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 VIEW_KEY = f"{DOMAIN}_view"
 PRUNE_EVERY = timedelta(hours=1)
-PLATFORMS = ["sensor"]
+PLATFORMS = ["button", "sensor"]
 
 type TileCacheConfigEntry = ConfigEntry[Relay]
 
@@ -80,7 +82,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 def default_cache_dir(hass: HomeAssistant) -> str:
-    """/media/tile_cache on Home Assistant OS (outside backups), else <config>/tile_cache."""
+    """<media>/tile_cache (on Home Assistant OS /media, outside backups), else <config>/tile_cache."""
     media = hass.config.media_dirs.get("local")
     return os.path.join(media, "tile_cache") if media else hass.config.path("tile_cache")
 
@@ -105,7 +107,7 @@ def build_provider(data: dict) -> Provider:
         slug=data[CONF_SLUG],
         base_url=data[CONF_BASE_URL],
         path_prefix=data.get(CONF_PATH_PREFIX, DEFAULT_PATH_PREFIX),
-        requests=frozenset(data.get(CONF_REQUESTS, REQUEST_TYPES)),
+        requests=frozenset(data.get(CONF_REQUESTS, WMS_REQUESTS)),
         api_key=data.get(CONF_API_KEY) if auth == AUTH_KEY else None,
         key_param=data.get(CONF_KEY_PARAM) or DEFAULT_KEY_PARAM,
         parallel=int(data.get(CONF_PARALLEL, DEFAULT_PARALLEL)),
@@ -127,7 +129,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: TileCacheConfigEntry) ->
     entry.runtime_data = relay
     hass.data[DOMAIN] = relay
     entry.async_on_unload(entry.add_update_listener(_async_reload))
-    entry.async_on_unload(async_track_time_interval(hass, relay.async_prune, PRUNE_EVERY))
+    entry.async_on_unload(
+        async_track_time_interval(hass, relay.async_prune, PRUNE_EVERY, cancel_on_shutdown=True)
+    )
     entry.async_create_background_task(hass, relay.async_prune(), "tile_cache prune")
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -148,5 +152,8 @@ async def _async_reload(hass: HomeAssistant, entry: TileCacheConfigEntry) -> Non
 
 def relay_base(hass: HomeAssistant, secret: str) -> str:
     """The URL prefix to put in front of provider paths in dashboards."""
-    base = hass.config.external_url or hass.config.internal_url or ""
+    try:
+        base = get_url(hass, prefer_external=True, allow_cloud=True)
+    except NoURLAvailableError:
+        base = ""  # a relative URL still works on dashboards served by this Home Assistant
     return f"{base.rstrip('/')}/api/tile_cache/{secret}"

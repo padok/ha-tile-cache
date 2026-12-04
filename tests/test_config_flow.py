@@ -169,6 +169,21 @@ async def test_options_and_new_secret(hass: HomeAssistant, make_entry) -> None:
     assert relay.settings.cap_bytes == int(1.5 * 1024**3)
 
 
+async def test_options_reject_shared_folder(hass: HomeAssistant, make_entry) -> None:
+    entry = make_entry()
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    form = dict(entry.options) | {"cache_dir": "/media", "new_secret": False}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], form)
+    assert result["type"] == "form"
+    assert result["errors"] == {"cache_dir": "cache_dir_reserved"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], form | {"cache_dir": "/media/tile_cache"}
+    )
+    assert result["type"] == "create_entry"
+
+
 async def test_diagnostics_redacted(hass: HomeAssistant, make_entry) -> None:
     from custom_components.tile_cache.diagnostics import async_get_config_entry_diagnostics
 

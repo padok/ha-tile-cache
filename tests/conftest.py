@@ -27,8 +27,8 @@ from custom_components.tile_cache.const import (
     CONF_SECRET,
     CONF_SLUG,
     DOMAIN,
-    REQUEST_TYPES,
     SUBENTRY_PROVIDER,
+    WMS_REQUESTS,
 )
 
 SECRET = "s3cr3t-path-segment-abcdefghijkl"
@@ -46,7 +46,7 @@ def provider_data(slug: str, base: str, **extra: Any) -> dict[str, Any]:
         CONF_SLUG: slug,
         CONF_BASE_URL: base,
         CONF_PATH_PREFIX: "geoserver/",
-        CONF_REQUESTS: list(REQUEST_TYPES),
+        CONF_REQUESTS: list(WMS_REQUESTS),
         CONF_AUTH: AUTH_NONE,
         CONF_KEY_PARAM: "access_token",
         CONF_PARALLEL: 6,

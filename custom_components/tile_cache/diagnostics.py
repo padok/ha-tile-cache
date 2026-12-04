@@ -22,5 +22,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: TileCac
         ],
         "cache_bytes": relay.cache_bytes,
         "clients_tracked": len(relay.clients),
-        "fetches_last_minute": len(relay.total.events),
+        "fetches_last_minute": sum(1 for _ in relay.total.recent()),
+        "disk_low": relay.disk_low,
+        "capabilities_in_memory": len(relay.memory),
+        "stats": dict(relay.stats),
     }
