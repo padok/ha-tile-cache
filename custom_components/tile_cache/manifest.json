@@ -8,7 +8,7 @@
     "@padok"
   ],
   "config_flow": true,
-  "connectivity": "cloud",
+  "connectivity": ["cloud"],
   "dependencies": [
     "http"
   ],

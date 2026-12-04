@@ -14,7 +14,7 @@
     "step": {
       "init": {
         "title": "Cache settings",
-        "description": "Dashboard URLs start with:\n\n`{base_url}/<provider URL name>/<path>`\n\nThe secret in this prefix is what keeps strangers from using the relay: treat it like a password.",
+        "description": "Dashboard URLs start with:\n\n`{base_url}/PROVIDER-URL-NAME/PATH`\n\nThe secret in this prefix is what keeps strangers from using the relay: treat it like a password.",
         "data": {
           "cache_dir": "Cache folder",
           "keep_days": "Keep past frames for",

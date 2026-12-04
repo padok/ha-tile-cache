@@ -14,7 +14,7 @@
     "step": {
       "init": {
         "title": "Cache-Einstellungen",
-        "description": "Dashboard-URLs beginnen mit:\n\n`{base_url}/<URL-Name des Anbieters>/<Pfad>`\n\nDas Geheimnis in diesem Anfang hält Fremde vom Relay fern: wie ein Passwort behandeln.",
+        "description": "Dashboard-URLs beginnen mit:\n\n`{base_url}/URL-NAME-DES-ANBIETERS/PFAD`\n\nDas Geheimnis in diesem Anfang hält Fremde vom Relay fern: wie ein Passwort behandeln.",
         "data": {
           "cache_dir": "Cache-Ordner",
           "keep_days": "Vergangene Bilder behalten für",
