@@ -3,6 +3,7 @@
 python tools/make_icon.py custom_components/tile_cache/brand
 """
 
+import math
 import sys
 
 from PIL import Image, ImageChops, ImageDraw
@@ -22,21 +23,36 @@ def gradient(size, c1, c2):
     return small.resize((size, size), Image.BICUBIC)
 
 
-def halftone(n, x0, y0, t, coverage):
-    """Mask of a 45 degree halftone over one tile: dot area follows coverage(u, v) with u, v in 0..1."""
+def halftone(n, x0, y0, t, coverage, outer):
+    """Mask of a 45 degree halftone over one tile: dot area follows coverage(u) with u = 0..1 left to right.
+
+    Dots only shrink at the tile edges, so every dot there is whole and the edge stays clean.
+    """
     mask = Image.new("L", (n, n), 0)
     d = ImageDraw.Draw(mask)
-    k = 11  # lattice cells per tile side
+    k = 16  # lattice cells per tile side
     h = t / k
     for a in range(-1, k + 1):
         for b in range(-1, k + 1):
             if (a + b) % 2:
                 continue
-            u, v = (a + 0.5) / k, (b + 0.5) / k
-            c = max(0.0, min(1.0, coverage(u, v)))
-            r = h * c**0.5  # r = h covers the cell: neighbouring dots merge into a solid area
-            if r < h * 0.12:
-                continue
+            c = max(0.0, min(1.0, coverage(min(max((a + 0.5) / k, 0.0), 1.0))))
+            inside = 0 <= a < k and 0 <= b < k
+            if c <= math.pi / 4 and not inside:
+                continue  # merged dots run past the edge and are cut straight; separate dots stay inside
+            # each dot owns 2 h^2: area pi r^2 = c * 2 h^2 while dots stand apart; above pi/4 they merge,
+            # and at r = h the holes close
+            if c <= math.pi / 4:
+                r = h * (2 * c / math.pi) ** 0.5
+                edge = min(a + 0.5, b + 0.5, k - a - 0.5, k - b - 0.5) * h  # centre to the nearest tile edge
+                r = min(r, edge)  # separate dots at the edge stay whole
+                cx, cy = x0 + (a + 0.5) * h, y0 + (b + 0.5) * h
+                dot = Image.new("L", (n, n), 0)
+                ImageDraw.Draw(dot).ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
+                if ImageChops.subtract(dot, outer).getbbox():
+                    continue  # the rounded outer corner would cut it
+            else:
+                r = h * (0.5**0.5 + (1 - 0.5**0.5) * (c - math.pi / 4) / (1 - math.pi / 4))
             cx, cy = x0 + (a + 0.5) * h, y0 + (b + 0.5) * h
             d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
     tile = Image.new("L", (n, n), 0)
@@ -59,14 +75,9 @@ def icon(size):
         full.paste(gradient(t, c1, c2), (x0, y0))
         if i < 2:
             ImageDraw.Draw(mask).rectangle([x0, y0, x0 + t - 1, y0 + t - 1], fill=255)
-        elif i == 2:  # solid next to the middle, dissolving into dots towards the outer corner (bottom left)
-            dots = halftone(n, x0, y0, t, lambda u, v: 1.4 * max(0.0, 1 - ((1 - u) ** 2 + v**2) ** 0.5 / 1.3) ** 1.6)
-            mask = ImageChops.lighter(mask, dots)
-        else:  # newspaper halftone: dots largest in the middle, smaller towards the edges
-            dots = halftone(
-                n, x0, y0, t, lambda u, v: 0.3 * (1 - (abs(u - 0.5) * 2) ** 2) * (1 - (abs(v - 0.5) * 2) ** 2) + 0.03
-            )
-            mask = ImageChops.lighter(mask, dots)
+        else:  # the bottom row is loading into the cache: 100 % to 75 % on the left, 75 % to 25 % on the right
+            cover = (lambda u: 1.0 - 0.25 * u) if i == 2 else (lambda u: 0.75 - 0.5 * u)
+            mask = ImageChops.lighter(mask, halftone(n, x0, y0, t, cover, outer))
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     img.paste(full, (0, 0), ImageChops.multiply(mask, outer))
     return img.resize((size, size), Image.LANCZOS)
