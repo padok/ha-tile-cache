@@ -32,43 +32,36 @@ def halftone(n, x0, y0, t, coverage, outer):
     d = ImageDraw.Draw(mask)
     k = 16  # lattice cells per tile side
     h = t / k
-    for a in range(-1, k + 1):
-        for b in range(-1, k + 1):
+    pad, rad = round(n * 0.06), round(n * 0.12)
+    arcs = [(pad + rad, n - pad - rad), (n - pad - rad, n - pad - rad)]  # bottom left, bottom right corner
+    for a in range(k):
+        for b in range(k):
             if (a + b) % 2:
                 continue
-            c = max(0.0, min(1.0, coverage(min(max((a + 0.5) / k, 0.0), 1.0))))
-            inside = 0 <= a < k and 0 <= b < k
-            if c <= math.pi / 4 and not inside:
-                continue  # merged dots run past the edge and are cut straight; separate dots stay inside
+            c = max(0.0, min(1.0, coverage((a + 0.5) / k)))
             # each dot owns 2 h^2: area pi r^2 = c * 2 h^2 while dots stand apart; above pi/4 they merge,
             # and at r = h the holes close
             if c <= math.pi / 4:
                 r = h * (2 * c / math.pi) ** 0.5
-                edge = min(a + 0.5, b + 0.5, k - a - 0.5, k - b - 0.5) * h  # centre to the nearest tile edge
-                r = min(r, edge)  # separate dots at the edge stay whole
-                cx, cy = x0 + (a + 0.5) * h, y0 + (b + 0.5) * h
-                # in the rounded outer corner, dots shrink to their distance from the curve: tiny dots trace it
-                pad, rad = round(n * 0.06), round(n * 0.12)
-                ccx, ccy = n - pad - rad, n - pad - rad  # centre of the bottom right corner arc
-                if cx > ccx and cy > ccy:
+            else:
+                r = h * (0.5**0.5 + (1 - 0.5**0.5) * (c - math.pi / 4) / (1 - math.pi / 4))
+            # the dots are the edge: no border, dots at the edge stay whole and the holes stay open
+            r = min(r, min(a + 0.5, b + 0.5, k - a - 0.5, k - b - 0.5) * h)
+            cx, cy = x0 + (a + 0.5) * h, y0 + (b + 0.5) * h
+            for ccx, ccy in arcs:  # in a rounded outer corner, dots shrink to fit; tiny ones trace the curve
+                if abs(cx - ccx) < t / 2 and (cx - ccx) * (1 if ccx > n / 2 else -1) > 0 and cy > ccy:
                     dist = math.hypot(cx - ccx, cy - ccy)
                     r = min(r, rad - dist - h * 0.04)
                     if r < h * 0.14:
                         if dist > rad + h * 0.8:
-                            continue
-                        # just outside or on the curve: a very small dot pulled onto it
+                            r = 0
+                            break
                         s = (rad - h * 0.2) / dist
                         cx, cy = ccx + (cx - ccx) * s, ccy + (cy - ccy) * s
                         r = h * 0.13
-                        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
-                        continue
-            else:
-                r = h * (0.5**0.5 + (1 - 0.5**0.5) * (c - math.pi / 4) / (1 - math.pi / 4))
-            cx, cy = x0 + (a + 0.5) * h, y0 + (b + 0.5) * h
-            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
-    tile = Image.new("L", (n, n), 0)
-    ImageDraw.Draw(tile).rectangle([x0, y0, x0 + t - 1, y0 + t - 1], fill=255)
-    return ImageChops.multiply(mask, tile)
+            if r > 0:
+                d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
+    return mask
 
 
 def icon(size):
