@@ -47,10 +47,21 @@ def halftone(n, x0, y0, t, coverage, outer):
                 edge = min(a + 0.5, b + 0.5, k - a - 0.5, k - b - 0.5) * h  # centre to the nearest tile edge
                 r = min(r, edge)  # separate dots at the edge stay whole
                 cx, cy = x0 + (a + 0.5) * h, y0 + (b + 0.5) * h
-                dot = Image.new("L", (n, n), 0)
-                ImageDraw.Draw(dot).ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
-                if ImageChops.subtract(dot, outer).getbbox():
-                    continue  # the rounded outer corner would cut it
+                # in the rounded outer corner, dots shrink to their distance from the curve: tiny dots trace it
+                pad, rad = round(n * 0.06), round(n * 0.12)
+                ccx, ccy = n - pad - rad, n - pad - rad  # centre of the bottom right corner arc
+                if cx > ccx and cy > ccy:
+                    dist = math.hypot(cx - ccx, cy - ccy)
+                    r = min(r, rad - dist - h * 0.04)
+                    if r < h * 0.14:
+                        if dist > rad + h * 0.8:
+                            continue
+                        # just outside or on the curve: a very small dot pulled onto it
+                        s = (rad - h * 0.2) / dist
+                        cx, cy = ccx + (cx - ccx) * s, ccy + (cy - ccy) * s
+                        r = h * 0.13
+                        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
+                        continue
             else:
                 r = h * (0.5**0.5 + (1 - 0.5**0.5) * (c - math.pi / 4) / (1 - math.pi / 4))
             cx, cy = x0 + (a + 0.5) * h, y0 + (b + 0.5) * h
