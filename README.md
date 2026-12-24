@@ -104,6 +104,8 @@ carries a random secret (32 characters, made at setup). Without it the relay ans
 - Even with the secret, the relay only reaches the providers you configured, only under their path prefix,
   only for the requests you allowed, within the limits above. It does not follow redirects, so a key never
   goes to another host.
+- Answers are sandboxed (`Content-Security-Policy: sandbox`) and HTML is refused, so nothing a map server sends
+  can run scripts on Home Assistant's address.
 - Diagnostics redact the secret and all keys.
 - Behind a reverse proxy, set `use_x_forwarded_for` and `trusted_proxies` in Home Assistant's `http:`
   configuration; otherwise every client counts as the proxy for the per-client limit.

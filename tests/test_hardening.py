@@ -6,6 +6,7 @@ import asyncio
 import os
 from unittest.mock import patch
 
+import pytest
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.tile_cache import cache, relay
@@ -179,3 +180,40 @@ async def test_oauth_backoff_after_failure(hass, aioclient_mock) -> None:
     assert await p.async_credential(session) is None
     assert aioclient_mock.call_count == 1  # the second call waits for the back-off
     await asyncio.sleep(0)
+
+
+@pytest.mark.parametrize("ctype", ["text/html; subtype=openlayers", "Text/HTML", "application/xhtml+xml"])
+@pytest.mark.parametrize(("upstream", "status"), [(200, 502), (404, 404)])
+async def test_html_refused(hass, setup, aioclient_mock, tmp_path, ctype, upstream, status) -> None:
+    """GeoServer's OpenLayers preview and HTML error pages never reach Home Assistant's origin."""
+    aioclient_mock.get(DWD, status=upstream, text="<script src='ol.js'></script>", headers={"Content-Type": ctype})
+    _entry, client = await setup()
+    base = f"/api/tile_cache/{SECRET}/maps.dwd.de/geoserver/dwd/Radar/ows"
+    for query in (f"{getmap(60)}&format=text/html;%20subtype=openlayers", "REQUEST=GetCapabilities"):
+        resp = await client.get(f"{base}?{query}")
+        assert resp.status == status
+        assert resp.content_type == "text/plain"
+        assert "script" not in await resp.text()
+        assert resp.headers["Cache-Control"] == "no-store"
+        assert resp.headers["Content-Security-Policy"] == "sandbox"
+    assert files(tmp_path / "cache") == []
+    assert hass.data[DOMAIN].memory == {}
+    assert hass.data[DOMAIN].stats["errors"] == 2
+
+
+async def test_answers_are_sandboxed(setup, aioclient_mock) -> None:
+    """An SVG opened as a page gets no scripts and no access to the frontend, also from the cache."""
+    svg = b"<svg xmlns='http://www.w3.org/2000/svg'><script>1</script></svg>"
+    aioclient_mock.get(DWD, content=svg, headers={"Content-Type": "image/svg+xml"})
+    _entry, client = await setup()
+    base = f"/api/tile_cache/{SECRET}/maps.dwd.de/geoserver/dwd/Radar/ows"
+    url = f"{base}?{getmap(60)}"
+    for _ in range(2):  # fetched, then from the disk cache
+        resp = await client.get(url)
+        assert resp.status == 200
+        assert await resp.read() == svg
+        assert resp.headers["Content-Security-Policy"] == "sandbox"
+    assert aioclient_mock.call_count == 1
+    resp = await client.get(f"{base}?REQUEST=GetFeatureInfo")  # the relay's own error texts too
+    assert resp.status == 400
+    assert resp.headers["Content-Security-Policy"] == "sandbox"

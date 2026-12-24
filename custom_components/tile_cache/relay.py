@@ -40,6 +40,8 @@ MAX_BODY = 32 * 1024**2  # larger upstream answers are refused (502), never buff
 MEMORY_ENTRIES = 16  # GetCapabilities documents kept in memory
 TOKEN_RETRY_S = 60  # after a failed token request, wait this long before asking again
 ISSUE_DISK_LOW = "disk_low"
+# pages, not map data: no map layer needs them, and they would open on Home Assistant's own origin
+REFUSED_TYPES = frozenset({"text/html", "application/xhtml+xml"})
 # z/x/y at the end of the path, optionally @2x and an extension (Mapbox: .../256/3/4/2@2x, OSM: 3/4/2.png)
 TILE_RE = re.compile(r"(?:^|/)\d{1,2}/\d{1,8}/\d{1,8}(?:@[23]x)?(?:\.[A-Za-z0-9]{2,6})?$")
 
@@ -313,12 +315,12 @@ class Relay:
         self.stats["fetches"] += 1
         if status in (401, 403) and provider.token_url:
             provider.forget_token()
-        image = ctype.startswith("image/")
+        image = _mime(ctype).startswith("image/")
         if not image:
             # capabilities and error documents may echo the key in URLs: it must not reach the browser
             for secret in provider.secrets:
                 data = scrub(data, secret)
-        if status != 200:
+        if status != 200 or _mime(ctype) in REFUSED_TYPES:  # _answer drops the body of a refused type
             self.stats["errors"] += 1
             return _answer(data, ctype, 0, status=status)
         # a WMS error comes back as 200 with an XML body: never keep it as a map image
@@ -379,20 +381,30 @@ def _idle(window: cache.Window) -> bool:
 
 
 def _mime(ctype: str) -> str:
-    return ctype.split(";")[0].strip() or "application/octet-stream"
+    return ctype.split(";")[0].strip().lower() or "application/octet-stream"
 
 
 def _answer(
     data: bytes, ctype: str, max_age: int, status: int = 200, extra: dict[str, str] | None = None
 ) -> web.Response:
-    """Every answer carries CORS and no-referrer, so browsers show the real status instead of a CORS error."""
+    """Every answer carries CORS and no-referrer, so browsers show the real status instead of a CORS error.
+
+    The bodies come from third parties but are served from Home Assistant's origin. The sandbox keeps an answer
+    opened as a page (SVG, XML) from running scripts or reaching the frontend's storage; images in a map are not
+    affected. HTML is refused.
+    """
+    mime = _mime(ctype)
+    if mime in REFUSED_TYPES:
+        data, mime, max_age = b"HTML answer refused", "text/plain", 0
+        status = 502 if status == 200 else status
     headers = {
         "Access-Control-Allow-Origin": "*",
         "Cache-Control": f"public, max-age={max_age}" if max_age else "no-store",
+        "Content-Security-Policy": "sandbox",
         "Referrer-Policy": "no-referrer",
     } | (extra or {})
     resp = web.Response(body=data, headers=headers, status=status)
-    resp.content_type = _mime(ctype)
+    resp.content_type = mime
     return resp
 
 
